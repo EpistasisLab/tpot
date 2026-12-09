@@ -152,8 +152,8 @@ class Population():
 
         Parameters
         ----------
-        column_name : {str}
-            The name of the column to check for np.nan values.
+        column_names : str or list of str
+            The name, or names, of the column to check for np.nan values.
 
         Returns
         -------
