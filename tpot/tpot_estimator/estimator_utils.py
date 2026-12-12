@@ -104,7 +104,7 @@ def apply_make_pipeline(ind, preprocessing_pipeline=None, export_graphpipeline=F
 
 
 
-def objective_function_generator(pipeline, x,y, scorers, cv, other_objective_functions, step=None, budget=None, is_classification=True, export_graphpipeline=False, **pipeline_kwargs):
+def objective_function_generator(pipeline, x,y, scorers, cv, other_objective_functions, step=None, budget=None, is_classification=True, export_graphpipeline=False, preprocessing_pipeline=None, **pipeline_kwargs):
     """
     Uses cross validation to evaluate the pipeline using the scorers, and concatenates results with scores from standalone other objective functions.
 
@@ -133,6 +133,8 @@ def objective_function_generator(pipeline, x,y, scorers, cv, other_objective_fun
         If True, will stratify the subsampling. Default is True.
     export_graphpipeline: bool, default=False
         Force the pipeline to be exported as a graph pipeline. Flattens all nested sklearn pipelines, FeatureUnions, and GraphPipelines into a single GraphPipeline.
+    preprocessing_pipeline: sklearn estimator, optional
+        Preprocessing to fit on the training data of each scoring fold.
     pipeline_kwargs: dict
         Keyword arguments to pass to the export_pipeline or export_flattened_graphpipeline method.
 
@@ -160,7 +162,10 @@ def objective_function_generator(pipeline, x,y, scorers, cv, other_objective_fun
             n_splits = cv.n_splits
 
     if len(scorers) > 0:
-        cv_obj_scores = cross_val_score_objective(sklearn.base.clone(pipeline),x,y,scorers=scorers, cv=cv , fold=step)
+        scoring_pipeline = pipeline
+        if preprocessing_pipeline is not None:
+            scoring_pipeline = sklearn.pipeline.make_pipeline(preprocessing_pipeline, pipeline)
+        cv_obj_scores = cross_val_score_objective(scoring_pipeline, x, y, scorers=scorers, cv=cv, fold=step)
     else:
         cv_obj_scores = []
 
@@ -173,7 +178,7 @@ def objective_function_generator(pipeline, x,y, scorers, cv, other_objective_fun
 
     return np.concatenate([cv_obj_scores,other_scores])
 
-def val_objective_function_generator(pipeline, X_train, y_train, X_test, y_test, scorers, other_objective_functions, export_graphpipeline=False, **pipeline_kwargs):
+def val_objective_function_generator(pipeline, X_train, y_train, X_test, y_test, scorers, other_objective_functions, export_graphpipeline=False, preprocessing_pipeline=None, **pipeline_kwargs):
     """
     Trains a pipeline on a training set and evaluates it on a test set using the scorers and other objective functions.
 
@@ -197,6 +202,8 @@ def val_objective_function_generator(pipeline, X_train, y_train, X_test, y_test,
         These functions take in the unfitted estimator.
     export_graphpipeline: bool, default=False
         Force the pipeline to be exported as a graph pipeline. Flattens all nested sklearn pipelines, FeatureUnions, and GraphPipelines into a single GraphPipeline.
+    preprocessing_pipeline: sklearn estimator, optional
+        Preprocessing to fit on the training split before evaluating the validation split.
     pipeline_kwargs: dict
         Keyword arguments to pass to the export_pipeline or export_flattened_graphpipeline method.
 
@@ -214,7 +221,10 @@ def val_objective_function_generator(pipeline, X_train, y_train, X_test, y_test,
     else:
         pipeline = pipeline.export_pipeline(**pipeline_kwargs)
 
-    fitted_pipeline = sklearn.base.clone(pipeline)
+    scoring_pipeline = pipeline
+    if preprocessing_pipeline is not None:
+        scoring_pipeline = sklearn.pipeline.make_pipeline(preprocessing_pipeline, pipeline)
+    fitted_pipeline = sklearn.base.clone(scoring_pipeline)
     fitted_pipeline.fit(X_train, y_train)
 
     if len(scorers) > 0:

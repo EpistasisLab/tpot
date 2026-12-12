@@ -34,10 +34,88 @@ License along with TPOT. If not, see <http://www.gnu.org/licenses/>.
 
 """
 import pytest
+import numpy as np
 import tpot
+from distributed import Client
 from sklearn.datasets import load_iris
+from sklearn.feature_selection import SelectKBest
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.utils import shuffle
 import random
 import sklearn
+
+
+@pytest.fixture
+def local_client():
+    with Client(n_workers=1, threads_per_worker=1, processes=False, dashboard_address="127.0.0.1:0") as client:
+        yield client
+
+
+@pytest.mark.parametrize(
+    ("estimator_class", "stop_after_one"),
+    [
+        (tpot.TPOTEstimator, {"generations": 1}),
+        (tpot.TPOTEstimatorSteadyState, {"max_evaluated_individuals": 1}),
+    ],
+)
+@pytest.mark.parametrize("validation_strategy", ["none", "reshuffled", "split"])
+def test_supervised_preprocessing_is_fit_within_cv_folds(
+    estimator_class, stop_after_one, validation_strategy, local_client
+):
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 200))
+    y = np.tile([0, 1], 30)
+    cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=0)
+    preprocessing = make_pipeline(SelectKBest(k=10))
+    estimator = estimator_class(
+        search_space=tpot.search_spaces.nodes.EstimatorNode(LogisticRegression, {}),
+        classification=True,
+        scorers=["accuracy"],
+        scorers_weights=[1],
+        other_objective_functions=[tpot.objectives.number_of_nodes_objective],
+        other_objective_functions_weights=[-1],
+        cv=cv,
+        preprocessing=preprocessing,
+        validation_strategy=validation_strategy,
+        population_size=1,
+        initial_population_size=1,
+        client=local_client,
+        scatter=False,
+        random_state=0,
+        **stop_after_one,
+    )
+
+    estimator.fit(X, y)
+
+    pipeline = make_pipeline(SelectKBest(k=10), LogisticRegression())
+    X_train, y_train = X, y
+    if validation_strategy == "split":
+        X_train, X_val, y_train, y_val = train_test_split(
+            X, y, test_size=0.2, stratify=y, random_state=0
+        )
+
+    expected = cross_val_score(pipeline, X_train, y_train, cv=cv).mean()
+    results = estimator.evaluated_individuals
+    cv_score = results[estimator.objective_names[0]].item()
+    assert cv_score == pytest.approx(expected)
+    assert results[estimator.objective_names[1]].item() == 1
+
+    if validation_strategy == "split":
+        expected = pipeline.fit(X_train, y_train).score(X_val, y_val)
+    elif validation_strategy == "reshuffled":
+        X_val, y_val = shuffle(X, y, random_state=0)
+        expected = cross_val_score(pipeline, X_val, y_val, cv=cv).mean()
+
+    if validation_strategy != "none":
+        assert results[estimator.objective_names_for_selection[0]].item() == pytest.approx(expected)
+
+    assert estimator.predict(X).shape == y.shape
+    assert not hasattr(preprocessing[0], "scores_")
+    assert not hasattr(estimator._preprocessing_pipeline[0], "scores_")
+    assert estimator.fitted_pipeline_[0][0].get_support().sum() == 10
+
 
 @pytest.fixture
 def sample_dataset():

@@ -213,7 +213,8 @@ class TPOTEstimator(BaseEstimator):
 
         preprocessing : bool or BaseEstimator/Pipeline,
             EXPERIMENTAL - will be changed in future versions
-            A pipeline that will be used to preprocess the data before CV. Note that the parameters for these steps are not optimized. Add them to the search space to be optimized.
+            A pipeline fitted separately on each training fold before scoring.
+            Add these steps to the search space to tune their parameters.
             - bool : If True, will use a default preprocessing pipeline which includes imputation followed by one hot encoding.
             - Pipeline : If an instance of a pipeline is given, will use that pipeline as the preprocessing pipeline.
 
@@ -600,8 +601,6 @@ class TPOTEstimator(BaseEstimator):
                             
                 self._preprocessing_pipeline = sklearn.pipeline.Pipeline(pipeline_steps)
 
-            X = self._preprocessing_pipeline.fit_transform(X, y)
-            
         else:
             self._preprocessing_pipeline = None
 
@@ -639,6 +638,7 @@ class TPOTEstimator(BaseEstimator):
                                             cv=self.cv_gen,
                                             other_objective_functions=self.other_objective_functions,
                                             export_graphpipeline=self.export_graphpipeline,
+                                            preprocessing_pipeline=self._preprocessing_pipeline,
                                             memory=self.memory,
                                             **kwargs):
             return objective_function_generator(
@@ -650,6 +650,7 @@ class TPOTEstimator(BaseEstimator):
                 cv=cv,
                 other_objective_functions=other_objective_functions,
                 export_graphpipeline=export_graphpipeline,
+                preprocessing_pipeline=preprocessing_pipeline,
                 memory=memory,
                 **kwargs,
             )
@@ -673,6 +674,7 @@ class TPOTEstimator(BaseEstimator):
         else:
             n_classes = None
 
+        # Fold-specific preprocessing can produce different feature counts.
         get_search_space_params = {"n_classes": n_classes, 
                         "n_samples":len(y), 
                         "n_features":X.shape[1], 
@@ -794,6 +796,7 @@ class TPOTEstimator(BaseEstimator):
                                                     cv=self.cv_gen,
                                                     other_objective_functions=self.other_objective_functions,
                                                     export_graphpipeline=self.export_graphpipeline,
+                                                    preprocessing_pipeline=self._preprocessing_pipeline,
                                                     memory=self.memory,
                                                     **kwargs: objective_function_generator(
                                                                                                 ind,
@@ -804,6 +807,7 @@ class TPOTEstimator(BaseEstimator):
                                                                                                 cv=cv,
                                                                                                 other_objective_functions=other_objective_functions,
                                                                                                 export_graphpipeline=export_graphpipeline,
+                                                                                                preprocessing_pipeline=preprocessing_pipeline,
                                                                                                 memory=memory,
                                                                                                 **kwargs,
                                                                                                 )]
@@ -849,6 +853,7 @@ class TPOTEstimator(BaseEstimator):
                                                     scorers= self._scorers,
                                                     other_objective_functions=self.other_objective_functions,
                                                     export_graphpipeline=self.export_graphpipeline,
+                                                    preprocessing_pipeline=self._preprocessing_pipeline,
                                                     memory=self.memory,
                                                     **kwargs: val_objective_function_generator(
                                                         ind,
@@ -859,6 +864,7 @@ class TPOTEstimator(BaseEstimator):
                                                         scorers= scorers,
                                                         other_objective_functions=other_objective_functions,
                                                         export_graphpipeline=export_graphpipeline,
+                                                        preprocessing_pipeline=preprocessing_pipeline,
                                                         memory=memory,
                                                         **kwargs,
                                                         )]
