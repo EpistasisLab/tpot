@@ -254,7 +254,11 @@ class TPOTEstimatorSteadyState(BaseEstimator):
 
         preprocessing : bool or BaseEstimator/Pipeline,
             EXPERIMENTAL
-            A pipeline that will be used to preprocess the data before CV.
+            TPOT fits this pipeline on the full training data before cross-validation. Rows
+            in each validation fold can influence the transformations and bias the CV scores.
+            For steps that need to be fitted separately within each fold, such as supervised
+            feature selection, include them in the search space, for example in a
+            `SequentialPipeline`.
             - bool : If True, will use a default preprocessing pipeline.
             - Pipeline : If an instance of a pipeline is given, will use that pipeline as the preprocessing pipeline.
 
