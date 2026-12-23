@@ -103,7 +103,7 @@ def sklearn_MLP_complexity(mlp):
     n_layers = len(mlp.coefs_)
     n_params = 0
     for i in range(n_layers):
-        n_params += len(mlp.coefs_[i]) + len(mlp.intercepts_[i])
+        n_params += mlp.coefs_[i].size + mlp.intercepts_[i].size
     return n_params
 
 def calculate_xgb_model_complexity(est):
@@ -120,15 +120,15 @@ def calculate_xgb_model_complexity(est):
     return df.sum().sum()
 
 def BernoulliNB_Complexity(model):
-    num_coefficients = len(model.class_log_prior_) + len(model.feature_log_prob_)
+    num_coefficients = model.class_log_prior_.size + model.feature_log_prob_.size
     return num_coefficients
 
 def GaussianNB_Complexity(model):
-    num_coefficients = len(model.class_prior_) + len(model.theta_) + len(model.var_)
+    num_coefficients = model.class_prior_.size + model.theta_.size + model.var_.size
     return num_coefficients
 
 def MultinomialNB_Complexity(model):
-    num_coefficients = len(model.class_log_prior_) + len(model.feature_log_prob_)
+    num_coefficients = model.class_log_prior_.size + model.feature_log_prob_.size
     return num_coefficients
 
 def BaggingComplexity(est):
