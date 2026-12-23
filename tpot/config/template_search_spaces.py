@@ -257,13 +257,13 @@ def get_template_search_spaces(search_space, classification=True, inner_predicto
     
     """
     if inner_predictors is None:
-        if search_space == "light" or search_space == "graph_light":
+        if search_space in ("linear-light", "graph-light"):
             inner_predictors = False
         else:
             inner_predictors = True
 
     if cross_val_predict_cv is None:
-        if search_space == "light" or search_space == "graph_light":
+        if search_space in ("linear-light", "graph-light"):
             cross_val_predict_cv = 0
         else:
             if classification:
